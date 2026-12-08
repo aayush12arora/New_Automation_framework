@@ -56,17 +56,44 @@ public class ExperimentsApiTest extends TorsavoBaseTest {
                 "codPopup should be popup or control — got " + body);
     }
 
+    /**
+     * Uses a "popup" customer: popup steps sent for a control customer would be fake data
+     * (control never sees the popup), and earlier runs that did so broke the results check.
+     */
     @Test(groups = {REGRESSION}, description = "Every checkout step event is accepted")
     public void validEventsAreRecorded() {
         TorsavoApi.requireExperimentsApi();
         requireTestDataCreation();
-        AuthSession customer = TorsavoApi.registerNewCustomer();
+        AuthSession customer = TorsavoApi.customerInCodPopupGroup("popup", 12);
         for (String event : List.of("checkout_viewed", "cod_selected", "popup_shown",
                 "popup_switched_prepaid", "popup_kept_cod", "popup_timeout")) {
             HttpResult res = TorsavoApi.postJson("/experiments/events",
                     Map.of("experiment", "cod_popup", "event", event, "paymentMode", "COD"), customer.accessToken());
             assertions.softAssertEquals(res.status(), 204, "Event '" + event + "' — " + res.body());
         }
+    }
+
+    @Test(groups = {REGRESSION}, description = "Popup steps sent for a control customer are not counted")
+    public void controlPopupStepsAreNotCounted() {
+        TorsavoApi.requireExperimentsApi();
+        requireTestDataCreation();
+        AuthSession admin = TorsavoApi.adminSession();
+        AuthSession customer = TorsavoApi.customerInCodPopupGroup("control", 12);
+        int before = controlSawPopup(admin);
+        HttpResult res = TorsavoApi.postJson("/experiments/events",
+                Map.of("experiment", "cod_popup", "event", "popup_shown", "paymentMode", "COD"), customer.accessToken());
+        assertions.softAssertEquals(res.status(), 204, "Tracking never fails the storefront — " + res.body());
+        assertions.assertEquals(controlSawPopup(admin), before, "Control 'saw popup' count must not move");
+    }
+
+    private int controlSawPopup(AuthSession admin) {
+        JsonNode results = TorsavoApi.json(TorsavoApi.get("/experiments/cod-popup/results", admin.accessToken()), "results");
+        for (JsonNode g : results.path("groups")) {
+            if ("control".equals(g.path("variant").asText())) {
+                return g.path("customers").path("sawPopup").asInt();
+            }
+        }
+        throw new IllegalStateException("No control group in results: " + results);
     }
 
     @Test(groups = {REGRESSION}, description = "Unknown experiments, events and payment modes are rejected")

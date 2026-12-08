@@ -41,12 +41,25 @@ public class FooterAndSeoTest extends TorsavoBaseTest {
         assertions.assertTrue(!new ContentPages().sizeTabNames().isEmpty(), "Size guide should show chart tabs");
     }
 
-    @Test(groups = {REGRESSION}, description = "robots.txt is served and points to the sitemap")
+    /**
+     * Production points crawlers at the sitemap; a dev/staging deployment
+     * ({@code NEXT_PUBLIC_NOINDEX=true}, robots.txt headed "(non-production)") must block them all.
+     */
+    @Test(groups = {REGRESSION}, description = "robots.txt is served: sitemap in production, everything blocked elsewhere")
     public void robotsTxtIsServed() {
         HttpResult res = TorsavoApi.getUrl(TorsavoApi.siteUrl() + "/robots.txt");
         assertions.assertEquals(res.status(), 200, "robots.txt status");
-        assertions.assertContains(res.body(), "User-agent", "robots.txt should have crawler rules");
-        assertions.softAssertContains(res.body(), "Sitemap:", "robots.txt should reference the sitemap");
+        String body = res.body();
+        assertions.assertContains(body, "User-agent", "robots.txt should have crawler rules");
+        if (body.contains("(non-production)")) {
+            assertions.assertTrue(body.lines().anyMatch(l -> l.trim().equals("Disallow: /")),
+                    "A non-production store must block all crawlers — got:\n" + body);
+            assertions.softAssertTrue(!body.contains("Sitemap:"), "A non-production store must not advertise a sitemap");
+        } else {
+            assertions.softAssertContains(body, "Sitemap:", "robots.txt should reference the sitemap");
+            assertions.softAssertTrue(body.lines().noneMatch(l -> l.trim().equals("Disallow: /")),
+                    "Production robots.txt must not block the whole site");
+        }
     }
 
     @Test(groups = {REGRESSION}, description = "sitemap.xml is served and lists product pages")

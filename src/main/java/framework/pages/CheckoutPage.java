@@ -40,10 +40,20 @@ public class CheckoutPage extends BasePage {
     private final By razorpayFrame = By.cssSelector("iframe.razorpay-checkout-frame");
     private final By paymentFailedHeading = By.xpath("//h2[normalize-space(.)='Payment Failed']");
 
+    private final By savedAddressRadio = By.name("savedAddress");
+
+    /**
+     * Waits for checkout to be usable: the cart is shown and, when it has items, the saved
+     * addresses have loaded. The "Shipping Information" heading renders before the address
+     * fields (they wait for {@code GET /addresses}), so the heading alone is not enough.
+     */
     public CheckoutPage waitForLoad() {
         WaitUtils.waitFor(ExpectedConditions.or(
                 ExpectedConditions.visibilityOfElementLocated(shippingSection),
                 ExpectedConditions.visibilityOfElementLocated(emptyCartMessage)));
+        if (isPresentNow(shippingSection)) {
+            WaitUtils.waitFor(d -> !d.findElements(phone).isEmpty() || !d.findElements(savedAddressRadio).isEmpty());
+        }
         return this;
     }
 
@@ -101,10 +111,16 @@ public class CheckoutPage extends BasePage {
         }
     }
 
-    /** Courier under "Delivery available" ("Ships via X · Surface delivery"); "" when not shown. */
+    /** Courier under "Delivery available" ("Courier: X · Surface delivery"); "" when not shown. */
     public String shipsViaCourier() {
-        By courier = By.xpath("//div[starts-with(normalize-space(.),'Ships via')]/strong");
+        By courier = By.xpath("//div[starts-with(normalize-space(.),'Courier:')]/strong");
         return isDisplayed(courier, 5) ? textContent(courier) : "";
+    }
+
+    /** Delivery partner under "Delivery available" ("Delivery partner: Delhivery"); "" when not shown. */
+    public String deliveryPartner() {
+        By partner = By.xpath("//div[starts-with(normalize-space(.),'Delivery partner:')]/strong");
+        return isDisplayed(partner, 5) ? textContent(partner) : "";
     }
 
     /** Text of the delivery estimate under "Delivery available" (date or days in transit). */

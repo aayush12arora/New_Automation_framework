@@ -122,6 +122,10 @@ public class CheckoutTest extends TorsavoBaseTest {
         assertions.assertTrue(checkout.deliveryVerdictShown(), "Delivery verdict for " + PINCODE);
         assertions.assertEquals(checkout.shipsViaCourier(), quote.path("courierName").asText(),
                 "Courier shown should be the one the quote picked across providers");
+        if (!quote.path("partner").asText().isBlank()) {
+            assertions.softAssertEquals(checkout.deliveryPartner(), quote.path("partner").asText(),
+                    "Delivery partner shown should be the quote's");
+        }
         String estimate = checkout.deliveryEstimateText();
         if (!quote.path("etd").asText().isBlank()) {
             assertions.softAssertContains(estimate, "Estimated delivery by", "Delivery date shown when the courier gives one");

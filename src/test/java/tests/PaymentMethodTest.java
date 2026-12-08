@@ -139,9 +139,21 @@ public class PaymentMethodTest extends TorsavoBaseTest {
 
     @Test(groups = {SMOKE, REGRESSION}, description = "A COD order opens Razorpay for the advance")
     public void codOrderOpensRazorpayForAdvance() {
-        offersWithCod();
+        OffersInfo offers = offersWithCod();
         requireTestDataCreation();
-        CheckoutPage checkout = checkoutWithItem();
+        // COD is only offered on orders above the advance (the API answers "Cash on delivery is
+        // available on orders above ₹<advance>"), so put enough pieces in the cart to clear it.
+        // The UI adds one more piece of the same product; two or more pieces ship free.
+        AuthSession customer = TorsavoApi.customerSession();
+        ProductInfo product = TorsavoApi.inStockProduct();
+        int pieces = Math.max(2, (int) Math.floor(offers.codAdvance() / product.price()) + 1);
+        if (pieces > product.stock()) {
+            throw new SkipException("Only " + product.stock() + " of '" + product.name() + "' in stock; COD needs "
+                    + pieces + " to clear the ₹" + offers.codAdvance() + " advance");
+        }
+        List<String> sizes = TorsavoApi.effectiveSizes(product);
+        TorsavoApi.addToServerCart(customer, product.id(), pieces - 1, sizes.isEmpty() ? null : sizes.get(0));
+        CheckoutPage checkout = checkoutAs(customer);
         checkout.fillShipping("9876543210", "12, QA Test Street", "Meerut", homeState(), PINCODE);
         checkout.deliveryVerdictShown();
         checkout.selectCodAndKeepIt();
