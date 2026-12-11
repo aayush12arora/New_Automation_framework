@@ -81,6 +81,10 @@ public final class QTestUploader {
         String domain = PropertyManager.get(FrameworkConstants.QTEST_DOMAIN);
         String projectId = PropertyManager.get(FrameworkConstants.QTEST_PROJECT_ID);
         String testCycle = PropertyManager.get(FrameworkConstants.QTEST_TEST_CYCLE);
+        if (domain.isBlank()) {
+            LOG.error("qTest upload skipped: '{}' is not set.", FrameworkConstants.QTEST_DOMAIN);
+            return;
+        }
         if (testCycle.isBlank()) {
             LOG.error("qTest upload skipped: '{}' is not set — the auto-test-logs API requires a parent "
                     + "Test Cycle (PID or ID) to place the Test Runs under.", FrameworkConstants.QTEST_TEST_CYCLE);
